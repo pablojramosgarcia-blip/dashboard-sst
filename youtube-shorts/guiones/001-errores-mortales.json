@@ -1,0 +1,57 @@
+{
+  "slug": "001-errores-mortales",
+  "voz": "em_alex",
+  "velocidad": 1.08,
+  "canal": "SEGURIDAD EN 60s",
+  "youtube": {
+    "titulo": "5 errores que pueden costarte la vida en el trabajo ⚠️ #shorts",
+    "descripcion": "¿Cometes alguno de estos errores? La mayoría de los accidentes laborales se pueden prevenir.\n\n1. Trabajar sin casco \"solo un momento\"\n2. Subir a una escalera sin que nadie la sujete\n3. Usar el móvil mientras manejas maquinaria\n4. Quitar las protecciones de una máquina\n5. Callarte cuando ves un riesgo\n\nSíguenos para más consejos de seguridad y salud en el trabajo.\n\n#seguridadlaboral #prevencionderiesgos #sst #seguridadysalud",
+    "etiquetas": ["seguridad laboral", "prevención de riesgos", "SST", "seguridad y salud en el trabajo", "accidentes laborales", "EPP"],
+    "categoria": "27",
+    "privacidad": "private"
+  },
+  "escenas": [
+    {
+      "tipo": "gancho",
+      "titular": "5 ERRORES QUE PUEDEN COSTARTE LA VIDA",
+      "texto": "Cinco errores que pueden costarte la vida en el trabajo. Y el número tres lo comete casi todo el mundo.",
+      "color": "#E63946"
+    },
+    {
+      "numero": 1,
+      "titular": "TRABAJAR SIN CASCO \"SOLO UN MOMENTO\"",
+      "texto": "Uno. Quitarte el casco porque solo es un momento. Los accidentes no avisan.",
+      "color": "#F4A100"
+    },
+    {
+      "numero": 2,
+      "titular": "ESCALERA SIN NADIE QUE LA SUJETE",
+      "texto": "Dos. Subir a una escalera sin que nadie la sujete. Las caídas de altura son una de las principales causas de muerte laboral.",
+      "color": "#2A9D8F"
+    },
+    {
+      "numero": 3,
+      "titular": "MÓVIL + MAQUINARIA",
+      "texto": "Tres. Mirar el móvil mientras manejas maquinaria o conduces. Un segundo de distracción es suficiente.",
+      "color": "#E76F51"
+    },
+    {
+      "numero": 4,
+      "titular": "QUITAR LAS PROTECCIONES DE UNA MÁQUINA",
+      "texto": "Cuatro. Quitar las protecciones de una máquina para ir más rápido. Lo que ganas en minutos lo puedes perder en dedos.",
+      "color": "#457B9D"
+    },
+    {
+      "numero": 5,
+      "titular": "CALLARTE CUANDO VES UN RIESGO",
+      "texto": "Cinco. Callarte cuando ves un riesgo. Avisar no es exagerar. Es salvar vidas.",
+      "color": "#9B5DE5"
+    },
+    {
+      "tipo": "cierre",
+      "titular": "TU FAMILIA TE ESPERA EN CASA",
+      "texto": "Síguenos para más consejos de seguridad. Porque tu familia te espera en casa.",
+      "color": "#E63946"
+    }
+  ]
+}
