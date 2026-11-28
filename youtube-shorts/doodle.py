@@ -203,11 +203,14 @@ class E:
 
     def __init__(self, trazos=None, color=TINTA, ancho=7, cue=None, delay=0.0, vel=1700,
                  tipo="linea", texto=None, pos=None, tam=90, fuente="Caveat-Bold.ttf",
-                 anim=None, temb=2.0, alfa=255, sonido=True):
+                 anim=None, temb=2.0, alfa=255, sonido=True, capa=0, poly=None, pintura=None,
+                 blur=0, aparicion="fade"):
         self.trazos_base = trazos or []
-        self.color, self.ancho, self.cue, self.delay = rgb(color), ancho, cue, delay
+        self.color = rgb(color) if isinstance(color, str) else color
+        self.ancho, self.cue, self.delay = ancho, cue, delay
         self.vel, self.tipo, self.texto, self.pos, self.tam = vel, tipo, texto, pos, tam
         self.fuente, self.anim, self.temb, self.alfa, self.sonido = fuente, anim, temb, alfa, sonido
+        self.capa, self.poly, self.pintura, self.blur, self.aparicion = capa, poly, pintura, blur, aparicion
         self.inicio = 0.0
         self.dur = 0.5
 
@@ -218,8 +221,9 @@ def R(forma, color, cue=None, sep=18, angulo=35, orden="normal", delay=0.0, vel=
              vel=vel, tipo="relleno", alfa=alfa, anim=anim, temb=1.0)
 
 
-def T(texto, pos, tam=90, color=TINTA, cue=None, delay=0.0, fuente="Caveat-Bold.ttf"):
-    return E(tipo="texto", texto=texto, pos=pos, tam=tam, color=color, cue=cue, delay=delay, fuente=fuente)
+def T(texto, pos, tam=90, color=TINTA, cue=None, delay=0.0, fuente="Caveat-Bold.ttf", capa=50):
+    return E(tipo="texto", texto=texto, pos=pos, tam=tam, color=color, cue=cue, delay=delay, fuente=fuente,
+             capa=capa)
 
 
 class Escena:
@@ -247,6 +251,15 @@ def preparar_elemento(e, rng):
         e.ancho_txt = f.measureText(e.texto)
         e.L = e.ancho_txt
         e.vel_base = None
+        return
+    if e.tipo == "solido":
+        e.path = skia.Path()
+        for q in e.poly:
+            q = np.asarray(q, float)
+            e.path.addPoly([skia.Point(float(x), float(y)) for x, y in q], True)
+        e.bounds = e.path.computeTightBounds()
+        e.L = 1.0
+        e.segs = []
         return
     trazos = [temblor(t, rng, e.temb) for t in e.trazos_base if len(t) > 1]
     e.trazos = trazos
@@ -313,16 +326,27 @@ def tiempo_cue(esc, cue):
 
 def programar(esc, factor):
     t = 0.15
+    ultimo = 0.15
     for e in esc.elementos:
         if e.tipo == "texto":
             e.dur = (0.05 * len(e.texto) + 0.2) / factor
+        elif e.tipo == "solido":
+            e.dur = 0.5 / factor
         else:
             e.dur = max(0.2, e.L / (e.vel * factor))
         if e.cue is not None:
             e.inicio = tiempo_cue(esc, e.cue) + e.delay
+        elif e.tipo == "solido":
+            # el color aparece a la vez que el trazo anterior, sin hacer esperar al siguiente
+            e.inicio = ultimo + e.delay / factor
         else:
             e.inicio = t + e.delay / factor
-        t = e.inicio + e.dur + 0.06
+        if e.tipo != "solido":
+            t = e.inicio + e.dur + 0.06
+            ultimo = e.inicio
+        elif e.cue is not None:
+            t = max(t, e.inicio)
+            ultimo = e.inicio
     return max([e.inicio + e.dur for e in esc.elementos] + [0])
 
 
@@ -406,6 +430,10 @@ def transform_anim(canvas, e, tg):
         f = a.get("freq", 6)
         ph = a.get("fase", 0)
         canvas.translate(amp * math.sin(2 * math.pi * f * dt + ph), amp * math.sin(2 * math.pi * f * 1.37 * dt + ph * 2))
+    elif tipo == "orbita":
+        th = math.radians(a.get("vel", 90) * dt + a.get("fase", 0))
+        canvas.translate(a.get("rx", 200) * (math.cos(th) - math.cos(math.radians(a.get("fase", 0)))),
+                         a.get("ry", 100) * (math.sin(th) - math.sin(math.radians(a.get("fase", 0)))))
     elif tipo == "subir":
         canvas.translate(0, -a.get("dist", 40) * (dt % a.get("periodo", 1.5)) / a.get("periodo", 1.5))
 
@@ -416,6 +444,40 @@ def dibujar_elemento(canvas, e, p, tg):
     transform_anim(canvas, e, tg)
     pluma = None
     r, g, b = e.color
+    if e.tipo == "solido":
+        paint = skia.Paint(AntiAlias=True)
+        pin = e.pintura
+        if isinstance(pin, tuple) and pin[0] == "lineal":
+            _, p0, p1, cols = pin[:4]
+            pos = pin[4] if len(pin) > 4 else None
+            paint.setShader(skia.GradientShader.MakeLinear(
+                [skia.Point(*p0), skia.Point(*p1)], [skia.Color(*rgb(c)) for c in cols], pos))
+        elif isinstance(pin, tuple) and pin[0] == "radial":
+            _, c0, rad, cols = pin[:4]
+            pos = pin[4] if len(pin) > 4 else None
+            paint.setShader(skia.GradientShader.MakeRadial(
+                skia.Point(*c0), rad, [skia.Color(*rgb(c)) for c in cols], pos))
+        elif isinstance(pin, str):
+            paint.setColor(skia.Color(*rgb(pin)))
+        else:
+            paint.setColor(skia.Color(r, g, b))
+        if e.blur:
+            paint.setMaskFilter(skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, e.blur))
+        a = e.alfa / 255.0
+        bd = e.bounds
+        q = ease(p)
+        canvas.save()
+        if e.aparicion == "abajo_arriba":
+            canvas.clipRect(skia.Rect(bd.left() - 60, bd.bottom() - (bd.height() + 60) * q, bd.right() + 60, bd.bottom() + 60))
+        elif e.aparicion == "izq_der":
+            canvas.clipRect(skia.Rect(bd.left() - 60, bd.top() - 60, bd.left() + (bd.width() + 60) * q, bd.bottom() + 60))
+        else:
+            a *= q
+        paint.setAlphaf(a)
+        canvas.drawPath(e.path, paint)
+        canvas.restore()
+        canvas.restore()
+        return None
     if e.tipo == "texto":
         f = skia.Font(typeface(e.fuente), e.tam)
         x = e.pos[0] - e.ancho_txt / 2
@@ -474,12 +536,16 @@ def dibujar_escena(canvas, esc, tg, dx=0.0, final=False):
     canvas.scale(z, z)
     canvas.translate(-cx, -cy)
     pluma = None
-    for e in getattr(esc, "previos", []):
-        dibujar_elemento(canvas, e, 1.0, tg)
-    for e in esc.elementos:
+    orden = []
+    for i, e in enumerate(getattr(esc, "previos", [])):
+        orden.append((e.capa, 0 if e.tipo in ("solido", "relleno") else 1, -1, i, e, 1.0))
+    for i, e in enumerate(esc.elementos):
         if tl <= e.inicio:
             continue
-        p = min(1.0, (tl - e.inicio) / e.dur)
+        orden.append((e.capa, 0 if e.tipo in ("solido", "relleno") else 1, 0, i, e,
+                      min(1.0, (tl - e.inicio) / e.dur)))
+    orden.sort(key=lambda o: o[:4])
+    for *_, e, p in orden:
         pp = dibujar_elemento(canvas, e, p, tg)
         if pp is not None:
             pluma = pp
