@@ -574,7 +574,7 @@ def dibujar_subtitulos(canvas, esc, tl):
 # ====================================================================
 # Audio: voz, rasgueo del lápiz, transiciones, música
 # ====================================================================
-def sonidos(escenas, dur_total, musica=True):
+def sonidos(escenas, dur_total, musica=True, lapiz=False):
     n = int(dur_total * SR) + SR
     pista = np.zeros(n, np.float32)
     rng = np.random.default_rng(11)
@@ -606,7 +606,7 @@ def sonidos(escenas, dur_total, musica=True):
 
     for esc in escenas:
         for e in esc.elementos:
-            if not e.sonido:
+            if not (lapiz and e.sonido):
                 continue
             t0 = esc.ini + e.inicio
             if e.tipo == "texto":
