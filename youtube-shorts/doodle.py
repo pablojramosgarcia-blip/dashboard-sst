@@ -425,6 +425,8 @@ def transform_anim(canvas, e, tg):
     if tipo == "rotar":
         ang = a.get("amp", 30) * math.sin(2 * math.pi * a.get("freq", 2) * dt + a.get("fase", 0)) * rampa
         canvas.rotate(ang, px, py)
+    elif tipo == "giro_a":
+        canvas.rotate(a.get("ang", 90) * ease(dt / a.get("dur", 1.2)), px, py)
     elif tipo == "girar":
         canvas.rotate(a.get("vel", 60) * dt, px, py)
     elif tipo == "vibrar":
