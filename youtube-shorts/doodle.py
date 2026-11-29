@@ -336,12 +336,14 @@ def programar(esc, factor):
             e.dur = max(0.2, e.L / (e.vel * factor))
         if e.cue is not None:
             e.inicio = tiempo_cue(esc, e.cue) + e.delay
-        elif e.tipo == "solido":
-            # el color aparece a la vez que el trazo anterior, sin hacer esperar al siguiente
+        elif e.tipo == "solido" or getattr(e, "con_anterior", False):
+            # el color (o una capa extra del mismo trazo) aparece a la vez que el trazo anterior
             e.inicio = ultimo + e.delay / factor
         else:
             e.inicio = t + e.delay / factor
-        if e.tipo != "solido":
+        if getattr(e, "con_anterior", False) and e.cue is None:
+            t = max(t, e.inicio + e.dur + 0.06)
+        elif e.tipo != "solido":
             t = e.inicio + e.dur + 0.06
             ultimo = e.inicio
         elif e.cue is not None:
@@ -725,7 +727,9 @@ def generar(escenas, salida, voz="em_alex", vel=1.0, kokoro_dir=None, miniatura_
     dur_total = preparar(escenas, voz, vel, kokoro_dir)
     for i, esc in enumerate(escenas):
         if esc.continuar and i > 0:
-            esc.previos = getattr(escenas[i - 1], "previos", []) + escenas[i - 1].elementos
+            ant = escenas[i - 1]
+            # se arrastra solo el dibujo base, no las etiquetas de cada paso
+            esc.previos = ant.previos if ant.continuar else [e for e in ant.elementos if e.tipo != "texto"]
     audio = sonidos(escenas, dur_total)
     wav = salida.with_suffix(".wav")
     sf.write(wav, audio, SR)

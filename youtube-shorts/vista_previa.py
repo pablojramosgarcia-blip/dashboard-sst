@@ -25,6 +25,10 @@ for esc in escenas:
         if e.anim:
             e.anim = dict(e.anim, t0=1e9)
     esc.ini, esc.dur = 0.0, 2.0
+    i = escenas.index(esc)
+    if esc.continuar and i > 0:
+        ant = escenas[i - 1]
+        esc.previos = ant.previos if ant.continuar else [e for e in ant.elementos if e.tipo != "texto"]
     esc.cam = [(0.0, 540, 1000, 1.0)]
     surf = skia.Surface(doodle.W, doodle.H)
     c = surf.getCanvas()
