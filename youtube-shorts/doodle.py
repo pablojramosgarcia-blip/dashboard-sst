@@ -23,6 +23,7 @@ FONTS = AQUI / "fonts"
 TINTA = "#26262c"
 TRANSICION = 0.45  # s de deslizamiento de página entre escenas
 VIAJE = 140.0      # px "en el aire" entre trazos (el lápiz se levanta)
+REALISTA = False   # estilo limpio: sin lápiz, sin temblor, apariciones con fundido
 
 
 def rgb(h):
@@ -246,6 +247,18 @@ def typeface(nombre):
 
 
 def preparar_elemento(e, rng):
+    if REALISTA and not getattr(e, "_real", False):
+        e._real = True
+        if e.tipo == "texto" and e.fuente.startswith("Caveat"):
+            e.fuente, e.tam = "Nunito-ExtraBold.ttf", e.tam * 0.74
+        if e.tipo == "linea":
+            e.temb = 0.0
+            if e.color == rgb(TINTA):
+                e.color, e.ancho, e.alfa = rgb("#3d405b"), max(2.5, e.ancho * 0.5), min(e.alfa, 170)
+            else:
+                e.ancho = e.ancho * 0.85
+        if e.tipo == "relleno":
+            e.temb = 0.0
     if e.tipo == "texto":
         f = skia.Font(typeface(e.fuente), e.tam)
         e.ancho_txt = f.measureText(e.texto)
@@ -328,7 +341,9 @@ def programar(esc, factor):
     t = 0.15
     ultimo = 0.15
     for e in esc.elementos:
-        if e.tipo == "texto":
+        if REALISTA:
+            e.dur = (0.45 if e.tipo != "solido" or e.aparicion == "fade" else 0.8) / factor
+        elif e.tipo == "texto":
             e.dur = (0.05 * len(e.texto) + 0.2) / factor
         elif e.tipo == "solido":
             e.dur = 0.5 / factor
@@ -384,7 +399,22 @@ def preparar(escenas, voz="em_alex", vel=1.0, kokoro_dir=None):
 # ====================================================================
 # Render
 # ====================================================================
+def estudio():
+    """Fondo limpio de estudio: degradado suave con suelo y viñeta."""
+    y = np.linspace(0, 1, H)[:, None, None]
+    x = np.linspace(-1, 1, W)[None, :, None]
+    arriba, abajo = np.array(rgb("#f4f6f9"), np.float32), np.array(rgb("#dde3ea"), np.float32)
+    img = arriba * (1 - y) + abajo * y
+    luzc = np.exp(-((x * 0.9) ** 2 + ((y - 0.45) * 2.2) ** 2)) * 14
+    vin = 1 - 0.10 * (x ** 2 + (y * 2 - 1) ** 2)
+    img = (img + luzc) * vin
+    rgba = np.dstack([img.clip(0, 255).astype(np.uint8), np.full((H, W), 255, np.uint8)])
+    return skia.Image.fromarray(rgba, colorType=skia.kRGBA_8888_ColorType)
+
+
 def papel():
+    if REALISTA:
+        return estudio()
     rng = np.random.default_rng(3)
     base = np.array(rgb("#f7f3ea"), dtype=np.float32)
     img = np.ones((H, W, 3), np.float32) * base
@@ -402,6 +432,9 @@ def papel():
 
 
 def camara(esc, t):
+    if REALISTA and len(esc.cam) == 1:
+        k = esc.cam[0]
+        return (k[1], k[2], k[3] * (1 + 0.04 * min(1.0, t / max(esc.dur, 0.1))))
     ks = esc.cam
     prev = ks[0]
     cur = ks[0]
@@ -425,6 +458,11 @@ def transform_anim(canvas, e, tg):
     if tipo == "rotar":
         ang = a.get("amp", 30) * math.sin(2 * math.pi * a.get("freq", 2) * dt + a.get("fase", 0)) * rampa
         canvas.rotate(ang, px, py)
+    elif tipo == "mover":
+        q = ease(dt / a.get("dur", 0.5))
+        if a.get("rebote"):
+            q = math.sin(min(1.0, dt / a.get("dur", 0.5)) * math.pi * 0.75) / math.sin(math.pi * 0.75)
+        canvas.translate(a.get("dx", 0) * q, a.get("dy", 0) * q)
     elif tipo == "giro_a":
         canvas.rotate(a.get("ang", 90) * ease(dt / a.get("dur", 1.2)), px, py)
     elif tipo == "girar":
@@ -477,6 +515,11 @@ def dibujar_elemento(canvas, e, p, tg):
             canvas.clipRect(skia.Rect(bd.left() - 60, bd.top() - 60, bd.left() + (bd.width() + 60) * q, bd.bottom() + 60))
         else:
             a *= q
+            if REALISTA and q < 1:
+                k = 0.92 + 0.08 * q
+                canvas.translate(bd.centerX(), bd.centerY())
+                canvas.scale(k, k)
+                canvas.translate(-bd.centerX(), -bd.centerY())
         paint.setAlphaf(a)
         canvas.drawPath(e.path, paint)
         canvas.restore()
@@ -488,11 +531,18 @@ def dibujar_elemento(canvas, e, p, tg):
         y = e.pos[1] + e.tam * 0.32
         paint = skia.Paint(AntiAlias=True, Color=skia.Color(r, g, b, 255))
         canvas.save()
-        if p < 1:
+        if REALISTA:
+            q = ease(p)
+            paint.setAlphaf(q)
+            canvas.translate(0, 26 * (1 - q))
+            sombra_t = skia.Paint(AntiAlias=True, Color=skia.Color(255, 255, 255, int(200 * q)),
+                                  MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, 6))
+            canvas.drawString(e.texto, x, y, f, sombra_t)
+        elif p < 1:
             canvas.clipRect(skia.Rect(x - 40, y - e.tam * 1.5, x + e.ancho_txt * p + 4, y + e.tam * 0.8))
         canvas.drawString(e.texto, x, y, f, paint)
         canvas.restore()
-        if p < 1:
+        if p < 1 and not REALISTA:
             pluma = canvas.getTotalMatrix().mapXY(x + e.ancho_txt * p, y - e.tam * 0.25)
     else:
         paint = skia.Paint(AntiAlias=True, Color=skia.Color(r, g, b, e.alfa), StrokeWidth=e.ancho,
@@ -500,6 +550,12 @@ def dibujar_elemento(canvas, e, p, tg):
                            StrokeJoin=skia.Paint.kRound_Join)
         if e.tipo == "relleno":
             paint.setBlendMode(skia.BlendMode.kMultiply)
+        if REALISTA:
+            paint.setAlphaf(e.alfa / 255.0 * ease(p))
+            for path in e.paths:
+                canvas.drawPath(path, paint)
+            canvas.restore()
+            return None
         objetivo = p * e.L
         for i, (s0, s1) in enumerate(e.segs):
             if objetivo >= s1:
@@ -766,7 +822,8 @@ def generar(escenas, salida, voz="em_alex", vel=1.0, kokoro_dir=None, miniatura_
             lapiz_pos, ultimo = pluma, tg
         objetivo = 1.0 if tg - ultimo < 0.25 else 0.0
         lapiz_alfa += (objetivo - lapiz_alfa) * 0.35
-        dibujar_lapiz(canvas, lapiz_pos, lapiz_alfa, tg)
+        if not REALISTA:
+            dibujar_lapiz(canvas, lapiz_pos, lapiz_alfa, tg)
         # franja superior limpia para que los subtítulos siempre se lean
         canvas.save()
         canvas.clipRect(skia.Rect(0, 0, W, 330))

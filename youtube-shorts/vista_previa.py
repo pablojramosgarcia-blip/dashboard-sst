@@ -13,6 +13,7 @@ sys.path.insert(0, str(AQUI))
 import doodle  # noqa: E402
 
 mod = importlib.import_module(f"videos.{sys.argv[1]}")
+doodle.REALISTA = getattr(mod, "REALISTA", False)
 salida = sys.argv[2] if len(sys.argv) > 2 else str(AQUI / "salida" / f"{mod.SLUG}-previa.png")
 escenas = mod.escenas()
 rng = np.random.default_rng(7)

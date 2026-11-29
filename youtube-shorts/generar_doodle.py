@@ -16,6 +16,7 @@ import doodle  # noqa: E402
 
 nombre = sys.argv[1]
 mod = importlib.import_module(f"videos.{nombre}")
+doodle.REALISTA = getattr(mod, "REALISTA", False)
 salida = AQUI / "salida" / f"{mod.SLUG}.mp4"
 kokoro = Path(os.environ.get("KOKORO_DIR", AQUI / "modelos"))
 doodle.generar(mod.escenas(), salida, voz=mod.VOZ, vel=mod.VELOCIDAD, kokoro_dir=kokoro)
