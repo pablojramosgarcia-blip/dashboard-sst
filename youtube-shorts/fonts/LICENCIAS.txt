@@ -1,0 +1,5 @@
+Fuentes con licencia SIL Open Font License 1.1 (uso comercial permitido):
+- Caveat (Impallari Type)
+- Patrick Hand (Patrick Wagesreiter)
+- Nunito (Vernon Adams)
+Obtenidas de los paquetes @fontsource de npm y convertidas a TTF.
